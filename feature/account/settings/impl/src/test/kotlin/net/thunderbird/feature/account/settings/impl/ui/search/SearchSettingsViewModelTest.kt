@@ -181,6 +181,27 @@ class SearchSettingsViewModelTest {
     }
 
     @Test
+    fun `should update server search full text and state on success`() = runTest {
+        var capturedCommand: AccountSettingsDomainContract.UpdateSearchSettingsCommand? = null
+        val vm = createViewModel(
+            getAccountName = { flowOf(Outcome.success("My Account")) },
+            getLegacyAccount = { Outcome.success(dummyLegacyAccount(it)) },
+            updateSearchSettings = { _, command ->
+                capturedCommand = command
+                Outcome.success(Unit)
+            },
+        )
+
+        vm.event(SearchSettingsContract.Event.OnServerSearchFullTextToggle(true))
+        advanceUntilIdle()
+
+        assertThat(capturedCommand).isEqualTo(
+            AccountSettingsDomainContract.UpdateSearchSettingsCommand.UpdateServerSearchFullText(true),
+        )
+        assertThat(vm.state.value.isServerSearchFullText).isEqualTo(true)
+    }
+
+    @Test
     fun `should NOT update state when updateSearchSettings fails`() = runTest {
         val vm = createViewModel(
             getAccountName = { flowOf(Outcome.success("My Account")) },

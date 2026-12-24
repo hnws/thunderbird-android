@@ -57,6 +57,26 @@ internal class SearchSettingsViewModel(
                     )
                 }
             }
+
+            is SearchSettingsContract.Event.OnServerSearchFullTextToggle -> {
+                updateServerSearchFullText(event.isServerSearchFullText)
+            }
+        }
+    }
+
+    private fun updateServerSearchFullText(isServerSearchFullText: Boolean) {
+        viewModelScope.launch(dispatcher) {
+            updateSearchSettings(
+                accountId = accountId,
+                command = AccountSettingsDomainContract.UpdateSearchSettingsCommand.UpdateServerSearchFullText(
+                    isServerSearchFullText,
+                ),
+            ).handle(
+                onSuccess = {
+                    updateState { state -> state.copy(isServerSearchFullText = isServerSearchFullText) }
+                },
+                onFailure = { handleError(it) },
+            )
         }
     }
 
@@ -80,7 +100,12 @@ internal class SearchSettingsViewModel(
             getLegacyAccount(accountId).handle(
                 onSuccess = {
                     val selectOption = selectOptionForServerSearchLimit(it.remoteSearchNumResults)
-                    updateState { state -> state.copy(serverSearchLimit = selectOption) }
+                    updateState { state ->
+                        state.copy(
+                            serverSearchLimit = selectOption,
+                            isServerSearchFullText = it.isRemoteSearchFullText,
+                        )
+                    }
                 },
                 onFailure = {
                     handleError(it)

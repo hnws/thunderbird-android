@@ -94,6 +94,10 @@ private fun handleSettingChange(
             SearchSettingsContract.Event.OnServerSearchLimitChange(setting.value.id.toInt()),
         )
 
+        is SettingValue.Switch -> onEvent(
+            SearchSettingsContract.Event.OnServerSearchFullTextToggle(setting.value),
+        )
+
         else -> Unit
     }
 }

@@ -8,6 +8,7 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.prop
 import kotlin.test.Test
 import net.thunderbird.core.common.resources.StringsResourceManager
+import net.thunderbird.core.ui.setting.SettingValue
 import net.thunderbird.core.ui.setting.SettingValue.Select
 import net.thunderbird.core.ui.setting.SettingValue.Select.SelectOption
 import net.thunderbird.feature.account.settings.R
@@ -33,7 +34,7 @@ internal class SearchSettingBuilderTest {
     fun `should build server search limit setting with correct options`() {
         val settings = builder.build(state()) {}
 
-        assertThat(settings).hasSize(1)
+        assertThat(settings).hasSize(2)
 
         val setting = settings.first()
 
@@ -64,6 +65,16 @@ internal class SearchSettingBuilderTest {
 
         assertThat(select.value.id)
             .isEqualTo(ServerSearchLimit.HUNDRED.count.toString())
+    }
+
+    @Test
+    fun `should build full text setting with current value`() {
+        val settings = builder.build(state().copy(isServerSearchFullText = true)) {}
+
+        val setting = settings.filterIsInstance<SettingValue.Switch>().single()
+
+        assertThat(setting.id).isEqualTo(SearchSettingId.SERVER_SEARCH_FULL_TEXT)
+        assertThat(setting.value).isEqualTo(true)
     }
 
     @Test
