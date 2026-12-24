@@ -1290,6 +1290,7 @@ internal class RealImapFolder(
             val searchCommand = UidSearchCommandBuilder()
                 .queryString(queryString)
                 .performFullTextSearch(performFullTextSearch)
+                .usesUtf8(connection!!.canSendUTF8QuotedStrings())
                 .requiredFlags(requiredFlags)
                 .forbiddenFlags(forbiddenFlags)
                 .build()

@@ -1,0 +1,109 @@
+name: Build - Test APK
+
+on:
+  push:
+    branches:
+      - ui-refresh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build - Small debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup Gradle environment
+        id: setup-gradle
+        uses: ./.github/actions/setup-gradle
+
+      - name: Install debug key
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "${DEBUG_KEYSTORE}" ]; then
+            echo "::error::Secret DEBUG_KEYSTORE is missing. The APK could not be installed as an update."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "${DEBUG_KEYSTORE}" | base64 --decode > ~/.android/debug.keystore
+
+      - name: Build Thunderbird
+        run: |
+          ./gradlew --init-script .github/ci-small-debug-apk.init.gradle \
+                    :app-thunderbird:assembleFullDebug
+
+      - name: Repack APK
+        id: repack
+        run: |
+          apk="thunderbird-test-${GITHUB_RUN_NUMBER}.apk"
+          scripts/ci/repack-debug-apk.sh \
+              app-thunderbird/build/outputs/apk/full/debug/app-thunderbird-full-debug.apk "${apk}"
+          echo "apk=${apk}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.repack.outputs.apk }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare Gradle cache
+        run: |
+          rm -f ~/.android/debug.keystore
+          ./gradlew --stop || true
+          find ~/.gradle/caches -name '*.lock' -type f -delete || true
+
+      - name: Save Gradle cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.setup-gradle.outputs.cache-primary-key }}
+
+  checks:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Quality - Unit tests
+            tasks: testsOnCi --parallel
+          - name: Quality - Lint
+            tasks: lint
+          - name: Quality - Detekt
+            tasks: detektAll
+          - name: Quality - Static checks
+            tasks: spotlessCheck :quality:konsist:test dependencyGuard
+          - name: Build - K9 application
+            tasks: :app-k9mail:assembleFullDebug
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup Gradle environment
+        uses: ./.github/actions/setup-gradle
+
+      - name: Run Gradle
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          # shellcheck disable=SC2086 # list of tasks
+          ./gradlew --continue ${TASKS}

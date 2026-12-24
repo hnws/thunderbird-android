@@ -29,6 +29,9 @@ import net.thunderbird.feature.search.legacy.sql.SqlWhereClause
 
 private const val TAG = "MessageListLoader"
 
+// SQLite only supports a limited number of arguments per query
+private const val MAXIMUM_SERVER_IDS_PER_QUERY = 500
+
 @Suppress("LongParameterList")
 class MessageListLoader(
     private val accountManager: LegacyAccountManager,
@@ -135,9 +138,41 @@ class MessageListLoader(
 
             else -> {
                 val (selection, selectionArgs) = buildSelection(account, config, conditions)
-                messageListRepository.getMessages(accountId, selection, selectionArgs, sortOrder, mapper)
+                val messages =
+                    messageListRepository.getMessages(accountId, selection, selectionArgs, sortOrder, mapper)
+                val remoteSearchResults = loadRemoteSearchResults(account, config, sortOrder, mapper)
+                (messages + remoteSearchResults).distinctBy { it.messageId }
             }
         }
+    }
+
+    private fun loadRemoteSearchResults(
+        account: LegacyAccount,
+        config: MessageListConfig,
+        sortOrder: String,
+        mapper: MessageListItemMapper,
+    ): List<MessageListItem> {
+        // Searching on the server is only possible for a single folder
+        val folderId = config.search.folderIds.singleOrNull() ?: return emptyList()
+        val folderClause = buildFolderClause(folderId)
+
+        return config.remoteSearchResults.chunked(MAXIMUM_SERVER_IDS_PER_QUERY).flatMap { messageServerIds ->
+            val placeholders = messageServerIds.joinToString(",") { "?" }
+            messageListRepository.getMessages(
+                account.id,
+                "${folderClause.selection} AND ${MessageColumns.UID} IN ($placeholders)",
+                (folderClause.selectionArgs + messageServerIds).toTypedArray(),
+                sortOrder,
+                mapper,
+            )
+        }
+    }
+
+    private fun buildFolderClause(folderId: FolderId): SqlWhereClause {
+        val condition = SearchCondition(MessageSearchField.FOLDER, SearchAttribute.EQUALS, folderId.toString())
+        return SqlWhereClause.Builder()
+            .withConditions(SearchConditionTreeNode.Builder(condition).build())
+            .build()
     }
 
     private fun buildSelection(
@@ -151,17 +186,7 @@ class MessageListLoader(
         val activeMessage = config.activeMessage
         val selectActive = activeMessage != null && activeMessage.accountId == account.id
         if (selectActive && activeMessage != null) {
-            val folderClause = SqlWhereClause.Builder()
-                .withConditions(
-                    SearchConditionTreeNode.Builder(
-                        SearchCondition(
-                            MessageSearchField.FOLDER,
-                            SearchAttribute.EQUALS,
-                            activeMessage.folderId.toString(),
-                        ),
-                    ).build(),
-                )
-                .build()
+            val folderClause = buildFolderClause(activeMessage.folderId)
 
             query.append("(${MessageColumns.UID} = ? AND ${folderClause.selection}) OR (")
             queryArgs.add(activeMessage.uid)

@@ -259,6 +259,15 @@ public class MessagingControllerTest extends K9RobolectricTest {
     }
 
     @Test
+    public void searchRemoteMessagesSynchronous_shouldReportAllFoundMessages() throws Exception {
+        setupRemoteSearch();
+
+        controller.searchRemoteMessagesSynchronous(accountId, FOLDER_ID, "query", reqFlags, forbiddenFlags, listener);
+
+        verify(listener).remoteSearchResultsAvailable(FOLDER_ID, remoteMessages);
+    }
+
+    @Test
     public void searchRemoteMessagesSynchronous_shouldAskLocalFolderToDetermineNewMessages() throws Exception {
         setupRemoteSearch();
 

@@ -88,6 +88,7 @@ internal interface AccountSettingsDomainContract {
 
     sealed interface UpdateSearchSettingsCommand {
         data class UpdateServerSearchLimit(val value: Int) : UpdateSearchSettingsCommand
+        data class UpdateServerSearchFullText(val value: Boolean) : UpdateSearchSettingsCommand
     }
 
     sealed interface UpdateFetchingMailSettingsCommand {

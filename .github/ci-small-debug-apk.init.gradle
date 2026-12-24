@@ -1,0 +1,18 @@
+// Shrinks code and resources of Thunderbird's debug build, so test builds are quick to download and install.
+// They are not debuggable, because Android runs debuggable apps a lot slower.
+gradle.beforeProject { project ->
+    if (project.path == ':app-thunderbird') {
+        project.pluginManager.withPlugin('com.android.application') {
+            project.extensions.getByName('androidComponents').finalizeDsl { android ->
+                def debugBuildType = android.buildTypes.getByName('debug')
+                debugBuildType.debuggable = false
+                debugBuildType.minifyEnabled = true
+                debugBuildType.shrinkResources = true
+                debugBuildType.proguardFiles(
+                    android.getDefaultProguardFile('proguard-android-optimize.txt'),
+                    new File(project.rootDir, 'config/proguard/proguard-rules.pro'),
+                )
+            }
+        }
+    }
+}

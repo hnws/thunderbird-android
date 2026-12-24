@@ -27,11 +27,7 @@ enum class MessageSearchField(
     FOLDER("folder_id", SearchFieldType.NUMBER),
     BCC("bcc_list", SearchFieldType.TEXT),
     REPLY_TO("reply_to_list", SearchFieldType.TEXT),
-    MESSAGE_CONTENTS(
-        fieldName = "message_contents",
-        fieldType = SearchFieldType.CUSTOM,
-        customQueryTemplate = "messages.id IN (SELECT docid FROM messages_fulltext WHERE fulltext MATCH ?)",
-    ),
+    MESSAGE_CONTENTS("message_contents", SearchFieldType.CUSTOM),
     ATTACHMENT_COUNT("attachment_count", SearchFieldType.NUMBER),
     DELETED("deleted", SearchFieldType.NUMBER),
     THREAD_ID("threads.root", SearchFieldType.NUMBER),

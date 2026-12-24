@@ -17,7 +17,6 @@ import android.widget.FrameLayout
 import android.widget.PopupWindow
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
-import androidx.annotation.GuardedBy
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.view.ActionMode
@@ -103,7 +102,6 @@ import com.fsck.k9.ui.messagelist.MessageListFragmentBridgeContract.Companion.ST
 import com.fsck.k9.ui.messagelist.MessageListFragmentBridgeContract.Companion.STATE_SEARCH_VIEW_QUERY
 import com.fsck.k9.ui.messagelist.MessageListFragmentBridgeContract.Companion.STATE_SELECTED_MESSAGES
 import com.fsck.k9.ui.messagelist.MessageListFragmentBridgeContract.MessageListFragmentListener
-import com.fsck.k9.ui.messagelist.MessageListFragmentBridgeContract.MessageListFragmentListener.Companion.MAX_PROGRESS
 import com.fsck.k9.ui.messagelist.debug.AuthDebugActions
 import com.fsck.k9.ui.messagelist.item.toMessageItemUi
 import com.fsck.k9.ui.messageview.LastSelectedFolderStore
@@ -390,7 +388,9 @@ class MessageListFragment :
         activeMessages = savedInstanceState.getStringArray(STATE_ACTIVE_MESSAGES)
             ?.map { MessageReference.parse(it)!! }
         restoreSelectedMessages(savedInstanceState)
-        isRemoteSearch = savedInstanceState.getBoolean(STATE_REMOTE_SEARCH_PERFORMED)
+        // The results are lost when the process was killed. Offer to search again in this case.
+        isRemoteSearch = savedInstanceState.getBoolean(STATE_REMOTE_SEARCH_PERFORMED) &&
+            legacyViewModel.remoteSearchResults.isNotEmpty()
         initialSearchViewQuery = savedInstanceState.getString(STATE_SEARCH_VIEW_QUERY)
         initialSearchViewIconified = savedInstanceState.getBoolean(STATE_SEARCH_VIEW_ICONIFIED, true)
         val messageReferenceString = savedInstanceState.getString(STATE_ACTIVE_MESSAGE)
@@ -638,6 +638,7 @@ class MessageListFragment :
             sortDateAscending,
             activeMessage,
             legacyViewModel.messageSortOverrides.toMap(),
+            legacyViewModel.remoteSearchResults,
         )
 
         if (forceUpdate) {
@@ -663,22 +664,6 @@ class MessageListFragment :
         }
 
         setWindowTitle()
-
-        if (!localSearch.isManualSearch) {
-            setWindowProgress()
-        }
-    }
-
-    private fun setWindowProgress() {
-        var level = 0
-        if (currentFolder?.loading == true) {
-            val folderTotal = activityListener.getFolderTotal()
-            if (folderTotal > 0) {
-                level = (MAX_PROGRESS * activityListener.getFolderCompleted() / folderTotal).coerceAtMost(MAX_PROGRESS)
-            }
-        }
-
-        fragmentListener.setMessageListProgress(level)
     }
 
     private fun setWindowTitle() {
@@ -763,6 +748,9 @@ class MessageListFragment :
     private fun Int?.orZero(): Int = this ?: 0
 
     override fun onDestroyView() {
+        // This fragment won't be told when a sync that's still running has finished
+        fragmentListener.setMessageListProgressEnabled(false)
+
         coordinatorLayout = null
         messageListSwipeCallback = null
         floatingActionButton = null
@@ -779,7 +767,8 @@ class MessageListFragment :
 
         if (error != null) return
 
-        outState.putBoolean(STATE_REMOTE_SEARCH_PERFORMED, isRemoteSearch)
+        // A search that is still running is going to be cancelled
+        outState.putBoolean(STATE_REMOTE_SEARCH_PERFORMED, isRemoteSearch && remoteSearchFuture == null)
         searchView?.let { searchView ->
             outState.putString(STATE_SEARCH_VIEW_QUERY, searchView.query.toString())
             outState.putBoolean(STATE_SEARCH_VIEW_ICONIFIED, searchView.isIconified)
@@ -1718,6 +1707,7 @@ class MessageListFragment :
                 // Since the user is going back, log and squash any exceptions.
                 logger.error(logTag, e) { "Could not abort remote search before going back" }
             }
+            allowRemoteSearchAgain()
         }
 
         super.onStop()
@@ -1836,6 +1826,11 @@ class MessageListFragment :
         } else {
             Toast.makeText(activity, getText(R.string.remote_search_unavailable_no_network), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun allowRemoteSearchAgain() {
+        isRemoteSearch = false
+        invalidateMenu()
     }
 
     private val isRemoteSearchAllowed: Boolean
@@ -1992,19 +1987,19 @@ class MessageListFragment :
     }
 
     internal inner class MessageListActivityListener : SimpleMessagingListener() {
-        private val lock = Any()
-
-        @GuardedBy("lock")
-        private var folderCompleted = 0
-
-        @GuardedBy("lock")
-        private var folderTotal = 0
-
         override fun remoteSearchFailed(folderServerId: String?, err: String?) {
             handler.post {
                 activity?.let { activity ->
                     Toast.makeText(activity, R.string.remote_search_error, Toast.LENGTH_LONG).show()
+                    allowRemoteSearchAgain()
                 }
+            }
+        }
+
+        override fun remoteSearchResultsAvailable(folderId: FolderId, messageServerIds: List<String>) {
+            handler.post {
+                legacyViewModel.remoteSearchResults = messageServerIds.toSet()
+                if (isAdded) loadMessageList()
             }
         }
 
@@ -2061,50 +2056,8 @@ class MessageListFragment :
                 handler.progress(true)
                 handler.folderLoading(folderId, true)
 
-                synchronized(lock) {
-                    folderCompleted = 0
-                    folderTotal = 0
-                }
-
                 informUserOfStatus()
             }
-        }
-
-        override fun synchronizeMailboxHeadersProgress(
-            accountId: AccountId,
-            folderServerId: String,
-            completed: Int,
-            total: Int,
-        ) {
-            synchronized(lock) {
-                folderCompleted = completed
-                folderTotal = total
-            }
-
-            informUserOfStatus()
-        }
-
-        override fun synchronizeMailboxHeadersFinished(
-            accountId: AccountId,
-            folderServerId: String,
-            totalMessagesInMailbox: Int,
-            numNewMessages: Int,
-        ) {
-            synchronized(lock) {
-                folderCompleted = 0
-                folderTotal = 0
-            }
-
-            informUserOfStatus()
-        }
-
-        override fun synchronizeMailboxProgress(accountId: AccountId, folderId: FolderId, completed: Int, total: Int) {
-            synchronized(lock) {
-                folderCompleted = completed
-                folderTotal = total
-            }
-
-            informUserOfStatus()
         }
 
         override fun synchronizeMailboxFinished(accountId: AccountId, folderId: FolderId) {
@@ -2130,18 +2083,6 @@ class MessageListFragment :
 
             val folderIds = localSearch.folderIds
             return folderIds.isEmpty() || folderId in folderIds
-        }
-
-        fun getFolderCompleted(): Int {
-            synchronized(lock) {
-                return folderCompleted
-            }
-        }
-
-        fun getFolderTotal(): Int {
-            synchronized(lock) {
-                return folderTotal
-            }
         }
     }
 
@@ -2391,6 +2332,7 @@ class MessageListFragment :
             sortDateAscending = sortDateAscending,
             activeMessage = activeMessage,
             sortOverrides = legacyViewModel.messageSortOverrides.toMap(),
+            remoteSearchResults = legacyViewModel.remoteSearchResults,
         )
         legacyViewModel.loadMessageList(config)
         return legacyViewModel

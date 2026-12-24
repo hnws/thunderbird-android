@@ -56,6 +56,8 @@ abstract class SimpleMessagingListener : MessagingListener {
 
     override fun remoteSearchStarted(folderId: FolderId)  = Unit
 
+    override fun remoteSearchResultsAvailable(folderId: FolderId, messageServerIds: List<String>) = Unit
+
     override fun remoteSearchServerQueryComplete(folderId: FolderId, numResults: Int, maxResults: Int) = Unit
 
     override fun remoteSearchFinished(
