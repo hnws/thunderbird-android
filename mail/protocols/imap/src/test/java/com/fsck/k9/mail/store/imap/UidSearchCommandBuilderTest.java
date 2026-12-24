@@ -35,4 +35,25 @@ public class UidSearchCommandBuilderTest {
         assertEquals("UID SEARCH OR OR OR OR SUBJECT \"query\" FROM \"query\" TO \"query\" CC \"query\"" +
                 " BCC \"query\" NOT DELETED", command);
     }
+
+    @Test
+    public void build_withNonAsciiQuery_shouldSpecifyCharset() {
+        String command = new UidSearchCommandBuilder()
+                .performFullTextSearch(true)
+                .queryString("Müller")
+                .build();
+
+        assertEquals("UID SEARCH CHARSET UTF-8 TEXT \"Müller\"", command);
+    }
+
+    @Test
+    public void build_withNonAsciiQueryAndUtf8Connection_shouldNotSpecifyCharset() {
+        String command = new UidSearchCommandBuilder()
+                .performFullTextSearch(true)
+                .usesUtf8(true)
+                .queryString("Müller")
+                .build();
+
+        assertEquals("UID SEARCH TEXT \"Müller\"", command);
+    }
 }
