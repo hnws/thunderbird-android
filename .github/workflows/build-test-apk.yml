@@ -3,7 +3,7 @@ name: Build - Test APK
 on:
   push:
     branches:
-      - ui-refresh
+      - main
   workflow_dispatch:
 
 permissions:
