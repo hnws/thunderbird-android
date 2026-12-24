@@ -75,6 +75,12 @@ class SqlWhereClause private constructor(
                     require(condition.attribute == SearchAttribute.CONTAINS) {
                         "Custom fields only support CONTAINS"
                     }
+                    if (condition.field == MessageSearchField.MESSAGE_CONTENTS) {
+                        val clause = MessageContentsClause.create(condition.value)
+                        query.append(clause.selection)
+                        selectionArgs.addAll(clause.selectionArgs)
+                        return
+                    }
                     require(
                         !(
                             condition.field.customQueryTemplate == null ||
@@ -109,6 +115,13 @@ class SqlWhereClause private constructor(
             query: StringBuilder,
             selectionArgs: MutableList<String>,
         ) {
+            if (condition.attribute == SearchAttribute.CONTAINS) {
+                val clause = ContainsClause.create(condition.field.fieldName, condition.value)
+                query.append(clause.selection)
+                selectionArgs.addAll(clause.selectionArgs)
+                return
+            }
+
             query.append(condition.field.fieldName)
             appendExpressionRight(condition, query, selectionArgs)
         }
@@ -128,10 +141,7 @@ class SqlWhereClause private constructor(
             query.append(" ")
 
             val selectionArg: String = when (condition.attribute) {
-                SearchAttribute.CONTAINS -> {
-                    query.append("LIKE ?")
-                    "%$value%"
-                }
+                SearchAttribute.CONTAINS -> error("CONTAINS is handled by ContainsClause")
 
                 SearchAttribute.NOT_EQUALS -> {
                     if (field.fieldType == SearchFieldType.NUMBER) {

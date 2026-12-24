@@ -86,6 +86,7 @@ import net.thunderbird.feature.search.legacy.api.MessageSearchField
 import net.thunderbird.feature.search.legacy.api.SearchAttribute
 import net.thunderbird.feature.search.legacy.api.SearchCondition
 import net.thunderbird.feature.search.legacy.serialization.LocalMessageSearchSerializer
+import net.thunderbird.feature.search.legacy.withoutSearchSyntax
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -525,6 +526,7 @@ open class MessageHomeActivity :
         } else if (action == Intent.ACTION_SEARCH && queryString != null) {
             // Query was received from Search Dialog
             val query = queryString.trim()
+            val words = query.withoutSearchSyntax()
 
             val search = LocalMessageSearch().apply {
                 isManualSearch = true
@@ -532,35 +534,35 @@ open class MessageHomeActivity :
                     SearchCondition(
                         MessageSearchField.SENDER,
                         SearchAttribute.CONTAINS,
-                        query,
+                        words,
                     ),
                 )
                 or(
                     SearchCondition(
                         MessageSearchField.TO,
                         SearchAttribute.CONTAINS,
-                        query,
+                        words,
                     ),
                 )
                 or(
                     SearchCondition(
                         MessageSearchField.CC,
                         SearchAttribute.CONTAINS,
-                        query,
+                        words,
                     ),
                 )
                 or(
                     SearchCondition(
                         MessageSearchField.BCC,
                         SearchAttribute.CONTAINS,
-                        query,
+                        words,
                     ),
                 )
                 or(
                     SearchCondition(
                         MessageSearchField.SUBJECT,
                         SearchAttribute.CONTAINS,
-                        query,
+                        words,
                     ),
                 )
                 or(
@@ -1514,7 +1516,7 @@ open class MessageHomeActivity :
         val drawer = navigationDrawer ?: return
         val accountId = account?.id ?: return Unit.also {
             logger.warn(TAG) { "The account property is null. Skipping drawer configuration. " }
-            logger.verbose(TAG) { "drawer = $drawer, localSearch = $search" }
+            logger.verbose(TAG) { "drawer = $drawer, search type = ${search?.type}" }
         }
         drawer.selectAccount(accountId)
 

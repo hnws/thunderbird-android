@@ -164,7 +164,7 @@ class SqlWhereClauseTest {
             "NOT (messages.id IN (SELECT docid FROM messages_fulltext WHERE fulltext MATCH ?))",
         )
         assertThat(result.selectionArgs).hasSize(1)
-        assertThat(result.selectionArgs[0]).isEqualTo("test content")
+        assertThat(result.selectionArgs[0]).isEqualTo("\"test*\" \"content*\"")
     }
 
     @Test
