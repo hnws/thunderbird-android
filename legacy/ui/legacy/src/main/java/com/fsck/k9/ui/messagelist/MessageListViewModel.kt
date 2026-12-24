@@ -18,6 +18,11 @@ class MessageListViewModel(
 
     val messageSortOverrides = LinkedList<Pair<MessageReference, MessageSortOverride>>()
 
+    /**
+     * The server IDs of the messages the last search on the server has found.
+     */
+    var remoteSearchResults: Set<String> = emptySet()
+
     fun getMessageListLiveData(): LiveData<MessageListInfo> {
         return messageListLiveData
     }
@@ -34,7 +39,7 @@ class MessageListViewModel(
     }
 
     fun loadMessageList(config: MessageListConfig, forceUpdate: Boolean = false) {
-        logger.debug(TAG) { "loadMessageList() called with: config = $config, forceUpdate = $forceUpdate" }
+        logger.debug(TAG) { "loadMessageList() called with: forceUpdate = $forceUpdate" }
         if (!forceUpdate && currentMessageListLiveData?.config == config) return
 
         removeCurrentMessageListLiveData()

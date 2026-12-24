@@ -369,7 +369,9 @@ class LegacyMessageListFragment :
         activeMessages = savedInstanceState.getStringArray(STATE_ACTIVE_MESSAGES)
             ?.map { MessageReference.parse(it)!! }
         restoreSelectedMessages(savedInstanceState)
-        isRemoteSearch = savedInstanceState.getBoolean(STATE_REMOTE_SEARCH_PERFORMED)
+        // The results are lost when the process was killed. Offer to search again in this case.
+        isRemoteSearch = savedInstanceState.getBoolean(STATE_REMOTE_SEARCH_PERFORMED) &&
+            legacyViewModel.remoteSearchResults.isNotEmpty()
         initialSearchViewQuery = savedInstanceState.getString(STATE_SEARCH_VIEW_QUERY)
         initialSearchViewIconified = savedInstanceState.getBoolean(STATE_SEARCH_VIEW_ICONIFIED, true)
         val messageReferenceString = savedInstanceState.getString(STATE_ACTIVE_MESSAGE)
@@ -757,6 +759,7 @@ class LegacyMessageListFragment :
             sortDateAscending,
             activeMessage,
             legacyViewModel.messageSortOverrides.toMap(),
+            legacyViewModel.remoteSearchResults,
         )
 
         if (forceUpdate) {
@@ -897,7 +900,8 @@ class LegacyMessageListFragment :
         val selected = adapter.selected.toList()
         outState.putStringArray(STATE_SELECTED_ACCOUNT_IDS, selected.map { it.accountId.toString() }.toTypedArray())
         outState.putStringArray(STATE_SELECTED_MESSAGE_IDS, selected.map { it.messageId.toString() }.toTypedArray())
-        outState.putBoolean(STATE_REMOTE_SEARCH_PERFORMED, isRemoteSearch)
+        // A search that is still running is going to be cancelled
+        outState.putBoolean(STATE_REMOTE_SEARCH_PERFORMED, isRemoteSearch && remoteSearchFuture == null)
         searchView?.let { searchView ->
             outState.putString(STATE_SEARCH_VIEW_QUERY, searchView.query.toString())
             outState.putBoolean(STATE_SEARCH_VIEW_ICONIFIED, searchView.isIconified)
@@ -1925,6 +1929,7 @@ class LegacyMessageListFragment :
                 // Since the user is going back, log and squash any exceptions.
                 logger.error(logTag, e) { "Could not abort remote search before going back" }
             }
+            allowRemoteSearchAgain()
         }
 
         super.onStop()
@@ -2045,6 +2050,12 @@ class LegacyMessageListFragment :
         } else {
             Toast.makeText(activity, getText(R.string.remote_search_unavailable_no_network), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun allowRemoteSearchAgain() {
+        isRemoteSearch = false
+        swipeRefreshLayout?.isEnabled = isPullToRefreshAllowed
+        invalidateMenu()
     }
 
     private val isRemoteSearchAllowed: Boolean
@@ -2450,7 +2461,15 @@ class LegacyMessageListFragment :
             handler.post {
                 activity?.let { activity ->
                     Toast.makeText(activity, R.string.remote_search_error, Toast.LENGTH_LONG).show()
+                    allowRemoteSearchAgain()
                 }
+            }
+        }
+
+        override fun remoteSearchResultsAvailable(folderId: FolderId, messageServerIds: List<String>) {
+            handler.post {
+                legacyViewModel.remoteSearchResults = messageServerIds.toSet()
+                if (isAdded) loadMessageList()
             }
         }
 

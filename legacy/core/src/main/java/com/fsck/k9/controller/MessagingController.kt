@@ -377,7 +377,7 @@ class MessagingController internal constructor(
         accountId: AccountId, folderId: FolderId, query: String?, requiredFlags: Set<Flag>?,
         forbiddenFlags: Set<Flag>?, listener: MessagingListener?,
     ): Future<*>? {
-        logger.info(TAG) { "searchRemoteMessages (acct = $accountId, folderId = $folderId, query = $query)" }
+        logger.info(TAG) { "searchRemoteMessages (acct = $accountId, folderId = $folderId)" }
 
         return threadPool.submit {
             searchRemoteMessagesSynchronous(
@@ -421,6 +421,8 @@ class MessagingController internal constructor(
             )
 
             logger.info(TAG) { "Remote search got ${messageServerIds.size} results" }
+
+            listener?.remoteSearchResultsAvailable(folderId, messageServerIds)
 
             // There's no need to fetch messages already completely downloaded
             messageServerIds = localFolder.extractNewMessages(messageServerIds)

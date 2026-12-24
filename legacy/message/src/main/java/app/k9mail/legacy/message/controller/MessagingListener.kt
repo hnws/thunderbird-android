@@ -146,6 +146,13 @@ interface MessagingListener {
     fun remoteSearchStarted(folderId: FolderId)
 
     /**
+     * Called with everything the server has found, before the messages are downloaded.
+     *
+     * @param messageServerIds The server IDs of the found messages, including those that are already downloaded.
+     */
+    fun remoteSearchResultsAvailable(folderId: FolderId, messageServerIds: List<String>)
+
+    /**
      * Called when the server has answered a search, before the found messages are downloaded.
      *
      * @param numResults The number of found messages that are not downloaded yet.
