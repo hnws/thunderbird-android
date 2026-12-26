@@ -30,6 +30,7 @@ object Icons {
         val CheckCircle = R.drawable.ic_check_circle
         val ChevronRight = R.drawable.ic_chevron_right
         val Close = R.drawable.ic_close
+        val CloudDownload = R.drawable.ic_cloud_download
         val Code = R.drawable.ic_code
         val CompareArrows = R.drawable.ic_compare_arrows
         val ContentCopy = R.drawable.ic_content_copy
