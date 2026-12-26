@@ -25,7 +25,6 @@ import com.fsck.k9.ui.messageview.MessageContainerView.OnRenderingFinishedListen
 import com.fsck.k9.view.MessageHeader
 import com.fsck.k9.view.ThemeUtils
 import com.fsck.k9.view.ToolableViewAnimator
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.textview.MaterialTextView
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.ShowPictures
@@ -57,7 +56,6 @@ class MessageTopView(
     lateinit var messageHeaderView: MessageHeader
 
     private lateinit var containerView: ViewGroup
-    private lateinit var downloadRemainderButton: MaterialButton
     private lateinit var attachmentCallback: AttachmentViewCallback
     private lateinit var messageReaderViewModel: MessageReaderViewContract.ViewModel<Part>
     private lateinit var replyBar: MessageReplyBar
@@ -73,11 +71,33 @@ class MessageTopView(
         private set(value) {
             if (field != value) {
                 field = value
-                hiddenRemoteImagesListener?.invoke()
+                menuStateListener?.invoke()
             }
         }
 
-    private var hiddenRemoteImagesListener: (() -> Unit)? = null
+    /**
+     * Whether parts of the displayed message have not been downloaded.
+     */
+    var isMessageIncomplete = false
+        private set(value) {
+            if (field != value) {
+                field = value
+                menuStateListener?.invoke()
+            }
+        }
+
+    /**
+     * Whether the missing parts can be requested, i.e. they are not being downloaded already.
+     */
+    var isDownloadEnabled = true
+        set(value) {
+            if (field != value) {
+                field = value
+                menuStateListener?.invoke()
+            }
+        }
+
+    private var menuStateListener: (() -> Unit)? = null
 
     private var showAccountIndicator = false
 
@@ -97,9 +117,6 @@ class MessageTopView(
         progressBar = findViewById(R.id.message_progress)
         progressText = findViewById(R.id.message_progress_text)
 
-        downloadRemainderButton = findViewById(R.id.download_remainder)
-        downloadRemainderButton.visibility = GONE
-
         containerView = findViewById(R.id.message_container)
 
         replyBar = findViewById(R.id.reply_bar)
@@ -114,10 +131,11 @@ class MessageTopView(
     }
 
     /**
-     * Sets a listener that is notified when [hasHiddenRemoteImages] changes.
+     * Sets a listener that is notified when [hasHiddenRemoteImages], [isMessageIncomplete] or [isDownloadEnabled]
+     * changes.
      */
-    fun setHiddenRemoteImagesListener(listener: (() -> Unit)?) {
-        hiddenRemoteImagesListener = listener
+    fun setMenuStateListener(listener: (() -> Unit)?) {
+        menuStateListener = listener
     }
 
     fun showRemoteImages() {
@@ -130,10 +148,10 @@ class MessageTopView(
     }
 
     private fun resetAndPrepareMessageView(messageViewInfo: MessageViewInfo) {
-        downloadRemainderButton.visibility = GONE
         containerView.removeAllViews()
         hasHiddenRemoteImages = false
-        setShowDownloadButton(messageViewInfo)
+        isMessageIncomplete = messageViewInfo.isMessageIncomplete
+        isDownloadEnabled = true
     }
 
     fun showMessage(account: LegacyAccount, messageViewInfo: MessageViewInfo) {
@@ -290,10 +308,6 @@ class MessageTopView(
         messageHeaderView.visibility = GONE
     }
 
-    fun setOnDownloadButtonClickListener(listener: OnClickListener?) {
-        downloadRemainderButton.setOnClickListener(listener)
-    }
-
     fun setAttachmentCallback(callback: AttachmentViewCallback) {
         attachmentCallback = callback
     }
@@ -304,23 +318,6 @@ class MessageTopView(
 
     fun setMessageCryptoPresenter(messageCryptoPresenter: MessageCryptoPresenter?) {
         this.messageCryptoPresenter = messageCryptoPresenter
-    }
-
-    fun enableDownloadButton() {
-        downloadRemainderButton.isEnabled = true
-    }
-
-    fun disableDownloadButton() {
-        downloadRemainderButton.isEnabled = false
-    }
-
-    private fun setShowDownloadButton(messageViewInfo: MessageViewInfo) {
-        if (messageViewInfo.isMessageIncomplete) {
-            downloadRemainderButton.isEnabled = true
-            downloadRemainderButton.visibility = VISIBLE
-        } else {
-            downloadRemainderButton.visibility = GONE
-        }
     }
 
     private fun shouldAutomaticallyLoadPictures(showPicturesSetting: ShowPictures, message: Message): Boolean {

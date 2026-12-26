@@ -12,6 +12,14 @@
         />
 
     <item
+        android:id="@+id/download_complete_message"
+        android:icon="@drawable/ic_cloud_download"
+        android:title="@string/message_view_download_remainder"
+        android:visible="false"
+        app:showAsAction="always"
+        />
+
+    <item
         android:id="@+id/delete"
         android:icon="@drawable/ic_delete"
         android:title="@string/delete_action"

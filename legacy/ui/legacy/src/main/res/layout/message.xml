@@ -95,17 +95,6 @@ the 'message view theme' setting).
 
     </com.fsck.k9.view.NonLockingScrollView>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/download_remainder"
-        style="?attr/materialButtonOutlinedStyle"
-        android:layout_marginHorizontal="16dp"
-        android:text="@string/message_view_download_remainder"
-        android:layout_height="wrap_content"
-        android:visibility="gone"
-        android:layout_width="fill_parent"
-        tools:visibility="visible"
-        />
-
     <include layout="@layout/message_view_reply_bar" />
 
     <androidx.compose.ui.platform.ComposeView

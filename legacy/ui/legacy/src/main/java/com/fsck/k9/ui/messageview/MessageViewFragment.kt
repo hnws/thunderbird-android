@@ -300,11 +300,7 @@ class MessageViewFragment :
         }
 
         messageTopView.setMessageHeaderClickListener(messageHeaderClickListener)
-        messageTopView.setHiddenRemoteImagesListener(::invalidateMenu)
-
-        messageTopView.setOnDownloadButtonClickListener {
-            onDownloadButtonClicked()
-        }
+        messageTopView.setMenuStateListener(::invalidateMenu)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -386,6 +382,11 @@ class MessageViewFragment :
     @Suppress("LongMethod")
     private fun prepareMenu(menu: Menu) {
         menu.findItem(R.id.show_remote_images).isVisible = messageTopView.hasHiddenRemoteImages
+
+        menu.findItem(R.id.download_complete_message).apply {
+            isVisible = messageTopView.isMessageIncomplete
+            isEnabled = messageTopView.isDownloadEnabled
+        }
 
         menu.findItem(R.id.delete).apply {
             isVisible = generalSettingsManager.getConfig()
@@ -488,6 +489,7 @@ class MessageViewFragment :
         when (item.itemId) {
             R.id.toggle_message_view_theme -> onToggleTheme()
             R.id.show_remote_images -> messageTopView.showRemoteImages()
+            R.id.download_complete_message -> onDownloadCompleteMessage()
             R.id.delete -> onDelete()
             R.id.forward_as_attachment -> onForwardAsAttachment()
             R.id.edit_as_new_message -> onEditAsNewMessage()
@@ -655,8 +657,8 @@ class MessageViewFragment :
         attachmentListBottomSheetState.update { allAttachments.toPersistentList() }
     }
 
-    private fun onDownloadButtonClicked() {
-        messageTopView.disableDownloadButton()
+    private fun onDownloadCompleteMessage() {
+        messageTopView.isDownloadEnabled = false
         messageLoaderHelper.downloadCompleteMessage()
     }
 
@@ -1260,12 +1262,12 @@ class MessageViewFragment :
         }
 
         override fun onDownloadErrorMessageNotFound() {
-            messageTopView.enableDownloadButton()
+            messageTopView.isDownloadEnabled = true
             Toast.makeText(requireContext(), R.string.status_invalid_id_error, Toast.LENGTH_LONG).show()
         }
 
         override fun onDownloadErrorNetworkError() {
-            messageTopView.enableDownloadButton()
+            messageTopView.isDownloadEnabled = true
             Toast.makeText(requireContext(), R.string.status_network_error, Toast.LENGTH_LONG).show()
         }
 
